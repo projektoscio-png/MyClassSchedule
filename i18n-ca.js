@@ -1,4 +1,7 @@
 window.I18N_CA={
+"Aún no ha ido al lavabo": "Encara no ha anat al lavabo",
+"Última salida: {} ({} clase desde entonces)": "Última sortida: {} ({} classe des d'aleshores)",
+"Última salida: {} ({} clases desde entonces)": "Última sortida: {} ({} classes des d'aleshores)",
 "Mi Horario": "El meu Horari",
 "Lunes": "Dilluns",
 "Martes": "Dimarts",

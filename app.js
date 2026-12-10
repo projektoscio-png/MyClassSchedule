@@ -11,7 +11,7 @@ const DRIVE_BACKUP_PREFIX = 'mi-horario-backup-';
 const DRIVE_BACKUPS_KEEP = 40; // valor por defecto; se puede cambiar en Ajustes (state.settings.backupsKeep)
 function driveBackupsKeep(){ const n = Number(state && state.settings && state.settings.backupsKeep); return (n>=1 && n<=500) ? Math.floor(n) : DRIVE_BACKUPS_KEEP; }
 const DRIVE_PHOTOS_FILE_NAME = 'mi-horario-fotos.json';
-const APP_VERSION = '2026-08-22-117';
+const APP_VERSION = '2026-08-22-118';
 // ===== i18n: idioma de la interfaz (es por defecto; ca = català, traducción en tiempo de ejecución) =====
 function i18nReadPacks(){
   let packs = {};
@@ -1373,8 +1373,11 @@ function lavaboStatus(student, dateIso){
   const recs = state.records.filter(r=>r.studentId===student.id);
   const byDate = {}; recs.forEach(r=>{ byDate[r.date]=r; });
   const visits = recs.filter(r=>r.lavabo).map(r=>r.date).sort();
-  const res = { cooldown:0, row:0, hist:[], total:visits.length, todayVisited: !!(byDate[dateIso] && byDate[dateIso].lavabo), violations:0 };
+  const res = { last:null, sinceLast:0, cooldown:0, row:0, hist:[], total:visits.length, todayVisited: !!(byDate[dateIso] && byDate[dateIso].lavabo), violations:0 };
   const first = visits[0];
+  const prev = visits.filter(d=>d<dateIso);
+  res.last = prev.length ? prev[prev.length-1] : null;
+  res.sinceLast = res.last ? subjectSessionDates(student.subjectId, addDaysISO(res.last,1), dateIso).length : 0;
   if(!first || first>=dateIso) return res;
   const set = new Set(subjectSessionDates(student.subjectId, first, dateIso));
   visits.forEach(d=>{ if(d<dateIso) set.add(d); });
@@ -1413,6 +1416,13 @@ function lavaboStatusInfo(st){
   return { color:'#1a9e5c', text:'Puede ir (sin restricción)' };
 }
 
+/* Última salida y clases transcurridas desde entonces. */
+function lavaboLastText(st){
+  if(!st.last) return 'Aún no ha ido al lavabo';
+  const d = parseISO(st.last).toLocaleDateString(LOCALE,{day:'numeric',month:'short'});
+  return st.sinceLast===1 ? `Última salida: ${d} (${st.sinceLast} clase desde entonces)` : `Última salida: ${d} (${st.sinceLast} clases desde entonces)`;
+}
+
 /* Resumen por clase: quién va más al lavabo. */
 function openLavaboSummaryModal(subjectId){
   const subj = getSubject(subjectId);
@@ -1436,6 +1446,7 @@ function openLavaboSummaryModal(subjectId){
           <div style="font-size:12px;color:var(--ink-soft);white-space:nowrap;">${r.last10} en las últimas 10 · ${r.st.total} en total${r.st.violations?` · ⚠️${r.st.violations}`:''}</div>
         </div>
         <div style="font-size:12px;margin-top:3px;color:${info.color};font-weight:700;">${info.text}</div>
+        <div style="font-size:12px;margin-top:2px;color:var(--ink-soft);">${lavaboLastText(r.st)}</div>
         <div style="font-size:13px;margin-top:2px;letter-spacing:1px;">${lavaboHistHtml(r.st.hist, 12)}</div>
       </div>`;
     }).join('') : '<div style="font-size:13.5px;color:var(--ink-soft);padding:8px 0;">Todavía no hay ninguna salida al lavabo anotada en esta clase.</div>'}
@@ -2184,6 +2195,7 @@ function openDailyRecordScreen(subjectId, dateIso, studentId){
     const warn = wentToday && lavaboSt.cooldown>0 ? `<div style="color:#d64545;font-weight:800;">⚠️ Ha ido hoy estando en espera</div>` : '';
     document.getElementById('drLavaboInfo').innerHTML =
       `<div style="color:${info.color};font-weight:700;">${info.text}</div>${warn}` +
+      `<div style="color:var(--ink-soft);margin-top:2px;">${lavaboLastText(lavaboSt)}</div>` +
       `<div style="color:var(--ink-soft);margin-top:2px;">Clases anteriores: <span style="letter-spacing:1px;">${lavaboHistHtml(lavaboSt.hist, 8)}</span> · ${lavaboSt.total + (wentToday && !lavaboSt.todayVisited ? 1 : 0) - (!wentToday && lavaboSt.todayVisited ? 1 : 0)} en total</div>`;
   }
   paintLavaboInfo();
