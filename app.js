@@ -11,7 +11,7 @@ const DRIVE_BACKUP_PREFIX = 'mi-horario-backup-';
 const DRIVE_BACKUPS_KEEP = 40; // valor por defecto; se puede cambiar en Ajustes (state.settings.backupsKeep)
 function driveBackupsKeep(){ const n = Number(state && state.settings && state.settings.backupsKeep); return (n>=1 && n<=500) ? Math.floor(n) : DRIVE_BACKUPS_KEEP; }
 const DRIVE_PHOTOS_FILE_NAME = 'mi-horario-fotos.json';
-const APP_VERSION = '2026-08-22-116';
+const APP_VERSION = '2026-08-22-117';
 // ===== i18n: idioma de la interfaz (es por defecto; ca = català, traducción en tiempo de ejecución) =====
 function i18nReadPacks(){
   let packs = {};
@@ -1347,10 +1347,10 @@ function persistRecord(rec){
 
 /* ==================================================================
    LAVABO: control de las salidas al lavabo.
-   Regla: tras ir 2 clases seguidas, hay que estar 2 clases sin ir.
+   Regla: cada 2 salidas acumuladas (seguidas o no), hay que estar 2 clases sin ir.
    Las clases en que el alumno estuvo ausente (F/J/E) o exento no cuentan.
    ================================================================== */
-const LAVABO_MAX_SEGUIDAS = 2;   // veces seguidas permitidas
+const LAVABO_MAX_SEGUIDAS = 2;   // salidas acumuladas permitidas antes de la espera
 const LAVABO_ESPERA = 2;         // clases sin ir después de agotarlas
 
 /* Fechas de clase de la asignatura entre from (incluida) y to (excluida). */
@@ -1389,7 +1389,7 @@ function lavaboStatus(student, dateIso){
       if(cooldown>0){ res.violations++; res.hist.push('W'); cooldown = LAVABO_ESPERA; row = 0; }
       else { res.hist.push('V'); row++; if(row>=LAVABO_MAX_SEGUIDAS){ cooldown = LAVABO_ESPERA; row = 0; } }
     } else {
-      res.hist.push('-'); if(cooldown>0) cooldown--; row = 0;
+      res.hist.push('-'); if(cooldown>0) cooldown--;
     }
   }
   res.cooldown = cooldown; res.row = row;
@@ -1408,7 +1408,7 @@ function lavaboStatusInfo(st){
     return { color:'#d64545', text: `EN ESPERA: le ${st.cooldown===1?'falta 1 clase':'faltan '+st.cooldown+' clases'} sin ir` };
   }
   if(st.row>=1){
-    return { color:'#b8860b', text: `Ha ido en la clase anterior: puede ir ${LAVABO_MAX_SEGUIDAS-st.row} vez más` };
+    return { color:'#b8860b', text: `Lleva ${st.row} de ${LAVABO_MAX_SEGUIDAS} salidas: puede ir ${LAVABO_MAX_SEGUIDAS-st.row} vez más antes de la espera` };
   }
   return { color:'#1a9e5c', text:'Puede ir (sin restricción)' };
 }
@@ -1427,7 +1427,7 @@ function openLavaboSummaryModal(subjectId){
   openModal(`
     <div class="modal-head"><div class="modal-title">🚻 Lavabo · ${escapeHtml(subj?subj.name:'')}</div>
       <button class="icon-btn" style="background:var(--bg);color:var(--ink-soft)" onclick="closeModal()">${ICONS.x}</button></div>
-    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:0 0 10px;">Regla: tras ir 2 clases seguidas, 2 clases sin ir. 🚻 fue · ⚠️ fue estando en espera · · no fue · ✕ ausente.</p>
+    <p style="font-size:12.5px;color:var(--ink-soft);line-height:1.5;margin:0 0 10px;">Regla: cada 2 salidas acumuladas (seguidas o no), 2 clases sin ir. 🚻 fue · ⚠️ fue estando en espera · · no fue · ✕ ausente.</p>
     ${rows.length ? rows.map(r=>{
       const info = lavaboStatusInfo(r.st);
       return `<div style="padding:9px 0;border-bottom:1px solid var(--line);">
